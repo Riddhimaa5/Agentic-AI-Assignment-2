@@ -1,0 +1,182 @@
+{
+  "name": "Campus Helpdesk - Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "helpdesk-enquiry",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-01",
+      "name": "Enquiry Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "helpdesk-enquiry"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "backend_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "node-02",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.backend_url }}/enquiry",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $('Enquiry Webhook').item.json.body.question, student_email: $('Enquiry Webhook').item.json.body.student_email || '' }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-03",
+      "name": "Call helpdesk app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-04",
+      "name": "Respond to caller",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body = $input.item.json;\nconst line = JSON.stringify({logged_at: new Date().toISOString(), ticket_id: body.ticket_id, status: body.status, question: body.question, approved_by: body.approved_by || null, stage: 'intake'}) + '\\n';\nconst binary = await this.helpers.prepareBinaryData(Buffer.from(line), 'helpdesk_log.jsonl');\nreturn { json: body, binary: { data: binary } };"
+      },
+      "id": "node-05",
+      "name": "Build intake log line",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/home/node/.n8n-files/helpdesk_log.jsonl",
+        "dataPropertyName": "data",
+        "options": {
+          "append": true
+        }
+      },
+      "id": "node-06",
+      "name": "Append to log file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        900,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Campus Helpdesk - Intake\n1. Edit **backend_url** in *Config* (use `http://host.docker.internal:8000` if n8n runs in Docker).\n2. Activate the workflow; POST `{\"question\": \"...\"}` to the *production* webhook URL.\n3. The app replies with the ticket; staff-approved results are emailed by the **Result** workflow.",
+        "width": 420,
+        "height": 300
+      },
+      "id": "node-07",
+      "name": "Setup notes 7",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Enquiry Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Call helpdesk app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call helpdesk app": {
+      "main": [
+        [
+          {
+            "node": "Respond to caller",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build intake log line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build intake log line": {
+      "main": [
+        [
+          {
+            "node": "Append to log file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

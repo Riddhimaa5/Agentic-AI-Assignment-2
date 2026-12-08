@@ -1,0 +1,248 @@
+{
+  "name": "Campus Helpdesk - Result (email + log)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "helpdesk-result",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-01",
+      "name": "Result Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "helpdesk-result"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "from_email",
+              "value": "REPLACE_WITH_SENDER@example.com",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "to_email",
+              "value": "REPLACE_WITH_TEST_INBOX@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "node-02",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $('Result Webhook').item.json.body.status }}",
+              "rightValue": "rejected",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-03",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').item.json.from_email }}",
+        "toEmail": "={{ $('Config').item.json.to_email }}",
+        "subject": "=[Helpdesk #{{ $('Result Webhook').item.json.body.ticket_id }}] {{ $('Result Webhook').item.json.body.question }}",
+        "emailFormat": "text",
+        "text": "=Hello,\n\nYour question: {{ $('Result Webhook').item.json.body.question }}\n\nAnswer:\n{{ $('Result Webhook').item.json.body.answer }}\n\nSources: {{ ($('Result Webhook').item.json.body.citations || []).join('; ') }}\nApproved by: {{ $('Result Webhook').item.json.body.approved_by }}\nTicket: {{ $('Result Webhook').item.json.body.ticket_id }}\n\n-- Campus Helpdesk",
+        "options": {}
+      },
+      "id": "node-04",
+      "name": "Email the answer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_ME",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body = $('Result Webhook').item.json.body;\nconst line = JSON.stringify({logged_at: new Date().toISOString(), ticket_id: body.ticket_id, status: body.status, question: body.question, approved_by: body.approved_by || null, outcome: 'emailed', smtp_message_id: $input.item.json.messageId || null}) + '\\n';\nconst binary = await this.helpers.prepareBinaryData(Buffer.from(line), 'helpdesk_log.jsonl');\nreturn { json: body, binary: { data: binary } };"
+      },
+      "id": "node-05",
+      "name": "Log: emailed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body = $('Result Webhook').item.json.body;\nconst line = JSON.stringify({logged_at: new Date().toISOString(), ticket_id: body.ticket_id, status: body.status, question: body.question, approved_by: body.approved_by || null, outcome: 'rejected_not_emailed', note: body.note || null}) + '\\n';\nconst binary = await this.helpers.prepareBinaryData(Buffer.from(line), 'helpdesk_log.jsonl');\nreturn { json: body, binary: { data: binary } };"
+      },
+      "id": "node-06",
+      "name": "Log: rejected (no email)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/home/node/.n8n-files/helpdesk_log.jsonl",
+        "dataPropertyName": "data",
+        "options": {
+          "append": true
+        }
+      },
+      "id": "node-07",
+      "name": "Append to log file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Campus Helpdesk - Result\nCalled by the helpdesk app after a ticket is finished (auto-approved, or approved/edited/rejected by staff).\n1. Edit **from_email / to_email** in *Config* (use a TEST inbox).\n2. Open *Email the answer* and pick your **SMTP credential** (Gmail: smtp.gmail.com, 465, SSL, App Password).\n3. Activate, then set `N8N_RESULT_WEBHOOK` in the app's .env to the production URL `http://localhost:5678/webhook/helpdesk-result`.\nA green *Send* node is not proof of delivery: confirm with `scripts/verify_email.py`.",
+        "width": 520,
+        "height": 330
+      },
+      "id": "node-08",
+      "name": "Setup notes 8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ]
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Result Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email the answer": {
+      "main": [
+        [
+          {
+            "node": "Log: emailed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: emailed": {
+      "main": [
+        [
+          {
+            "node": "Append to log file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: rejected (no email)": {
+      "main": [
+        [
+          {
+            "node": "Append to log file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Email the answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: rejected (no email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

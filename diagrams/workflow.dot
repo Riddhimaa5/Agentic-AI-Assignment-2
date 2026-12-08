@@ -1,0 +1,45 @@
+digraph G {
+  rankdir=TB; fontname="Helvetica"; nodesep=0.35; ranksep=0.5; compound=true;
+  node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#555555"];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  student [label="Student question", shape=oval, fillcolor="#E8F0FE"];
+
+  subgraph cluster_n8n { label="n8n automation"; style="rounded,filled"; fillcolor="#FFF4E5"; color="#E8A33D";
+    n8n_in  [label="Webhook: enquiry\n+ HTTP Request to app"];
+    n8n_out [label="Webhook: result\nIF approved?"];
+    n8n_mail[label="Send Email\n(test inbox)", fillcolor="#D9F2D9"];
+    n8n_log [label="Append to log file"];
+  }
+
+  subgraph cluster_app { label="Helpdesk app (Flask API + LangGraph workflow)"; style="rounded,filled"; fillcolor="#EEF3FB"; color="#4A78C2";
+    api       [label="POST /enquiry"];
+    retrieve  [label="retrieve\nRAG: clause-level TF-IDF\n+ evidence check"];
+    noev      [label="no_evidence\nholding reply"];
+    spec      [label="specialist\n(A2A client)"];
+    draft     [label="draft\nCrewAI: Enquiry Agent"];
+    review    [label="review\nCrewAI Reviewer Agent\n+ deterministic gate"];
+    prep      [label="prepare_escalation"];
+    human     [label="human_review\ninterrupt() - paused", fillcolor="#FDE7E7", color="#C0392B"];
+    final     [label="finalize\nauto_approved / approved /\napproved_edited / rejected"];
+  }
+
+  subgraph cluster_a2a { label="Separate process (A2A server :9001)"; style="rounded,filled"; fillcolor="#F1E9F8"; color="#8E5BB5";
+    agent [label="Policy Specialist agent\nconflict detection\nsupersession check\nexceptional-case check"];
+  }
+
+  staff [label="Staff approval panel (Gradio)\nApprove / Edit / Reject", fillcolor="#FDE7E7", color="#C0392B"];
+  docs  [label="College documents (PDF)\nattendance, exams, fees, library", shape=folder, fillcolor="#FFFBE0"];
+
+  student -> n8n_in; n8n_in -> api; api -> retrieve; docs -> retrieve [style=dashed, label="indexed"];
+  retrieve -> noev [label="weak evidence"]; retrieve -> spec [label="evidence ok"];
+  spec -> agent [label="A2A message/send\n(question + passages)", dir=both, color="#8E5BB5", fontcolor="#8E5BB5"];
+  spec -> draft [label="ruling"]; spec -> prep [label="specialist down"];
+  draft -> review; review -> draft [label="fixable issue\n(max 2 redrafts)", constraint=false];
+  review -> final [label="pass, no flags"];
+  review -> prep [label="unfixable issue /\nconflict / exception"];
+  noev -> prep; prep -> human; human -> staff [dir=both, label="decision\n(resume)"];
+  human -> final; final -> n8n_out [label="POST result"];
+  n8n_out -> n8n_mail [label="approved"]; n8n_out -> n8n_log [label="rejected: log only"];
+  n8n_mail -> n8n_log;
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "S1",
+    "path": "auto_approved->auto_approved",
+    "ticket": "HD-3EBEBD62",
+    "pass": true
+  },
+  {
+    "id": "S2",
+    "path": "auto_approved->auto_approved",
+    "ticket": "HD-7E1A03C7",
+    "pass": true
+  },
+  {
+    "id": "S3",
+    "path": "pending_approval->approved",
+    "ticket": "HD-B96148BD",
+    "pass": true
+  },
+  {
+    "id": "S4",
+    "path": "pending_approval->rejected",
+    "ticket": "HD-B81D55F9",
+    "pass": true
+  },
+  {
+    "id": "S5",
+    "path": "pending_approval->approved_edited",
+    "ticket": "HD-D949262E",
+    "pass": true
+  },
+  {
+    "id": "S6",
+    "path": "pending_approval->approved",
+    "ticket": "HD-B3DADA1F",
+    "pass": true
+  }
+]

@@ -1,0 +1,18 @@
+# Python 3.10 - 3.13 recommended (CrewAI's supported range).
+
+# --- core (RAG, specialist, API, tests) ---
+pypdf
+scikit-learn
+numpy
+requests
+python-dotenv
+flask
+reportlab          # only to regenerate the sample PDFs
+
+# --- live mode: the agent frameworks ---
+crewai             # Enquiry Agent + Response Reviewer (collaborating agents)
+langgraph          # routing, shared state, human-approval pause (interrupt)
+gradio             # staff approval panel
+
+# --- optional ---
+# pytest           # tests also run with plain `python tests/test_x.py`
